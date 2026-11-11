@@ -1,6 +1,9 @@
-// Lets the page ask whether the capture it was just given is "Sound only".
+// Bridge for the app page: ask what to capture, and carry the YouTube link's signalling.
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('desktopCapture', {
-  soundOnly: () => ipcRenderer.invoke('capture:soundOnly'),
+  /** Opens the picker. Resolves { kind: 'cancel' | 'sound' | 'source' | 'youtube' }. */
+  choose: () => ipcRenderer.invoke('capture:choose'),
+  signal: (message) => ipcRenderer.send('rtc:fromApp', message),
+  onSignal: (handler) => ipcRenderer.on('rtc', (_event, message) => handler(message)),
 });

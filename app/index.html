@@ -182,7 +182,7 @@ body[data-make] .for-3d{display:none}
   <div class="brand"><b>Song Space</b><i>birdsong into light</i></div>
   <div class="sources" role="group" aria-label="Sound and picture source">
     <button class="src" id="liveBtn" title="Your camera and microphone"><i class="dot"></i><span>Camera + mic</span></button>
-    <button class="src" id="tabBtn" title="Use the sound playing on this computer, with or without a window's picture"><i class="dot"></i><span>Computer sound</span></button>
+    <button class="src" id="tabBtn" title="YouTube with its live video, the sound playing on this computer, or another window"><i class="dot"></i><span>YouTube / sound</span></button>
     <label class="src" id="clipLbl" for="fileIn" title="Open a recording"><i class="dot"></i><span>Recording</span></label>
     <input type="file" id="fileIn" accept="audio/*,video/*" hidden>
     <button class="src" id="demoBtn" title="Five made-up birds"><i class="dot"></i><span>Demo birds</span></button>
@@ -386,7 +386,7 @@ body[data-make] .for-3d{display:none}
     <p class="lede">Birdsong becomes a cloud of light, one point every sixtieth of a second. Pick where the sound comes from.</p>
     <div class="tiles">
       <button class="tile" id="introLive"><svg viewBox="0 0 30 30"><rect x="3" y="8" width="17" height="14" rx="3"/><path d="M20 13l7-4v12l-7-4"/></svg><b>Camera and microphone</b><span>Point it out a window or at a feeder</span></button>
-      <button class="tile" id="introTab"><svg viewBox="0 0 30 30"><rect x="3" y="6" width="24" height="18" rx="3"/><path d="M3 11h24M13 15l5 3-5 3z"/></svg><b>This computer's sound</b><span>YouTube or a player, with or without its picture</span></button>
+      <button class="tile" id="introTab"><svg viewBox="0 0 30 30"><rect x="3" y="6" width="24" height="18" rx="3"/><path d="M3 11h24M13 15l5 3-5 3z"/></svg><b>YouTube or computer sound</b><span>Live YouTube video, a player, or any window</span></button>
       <label class="tile" for="fileIn" id="introClip"><svg viewBox="0 0 30 30"><path d="M8 4h10l6 6v16H8z"/><path d="M18 4v6h6M12 20v-5m3 7v-9m3 7v-5"/></svg><b>A recording</b><span>MP3, WAV, M4A or a video file</span></label>
       <button class="tile" id="introDemo"><svg viewBox="0 0 30 30"><path d="M4 18c4-6 8-6 11 0s7 6 11 0"/><circle cx="9" cy="10" r="1.4"/><circle cx="21" cy="8" r="1.4"/></svg><b>Demo birds</b><span>Five made-up species, no setup</span></button>
     </div>
@@ -524,29 +524,75 @@ $("camSel").onchange=async()=>{ if(source.video==="camera"){ try{ await startCam
 $("micSel").onchange=async()=>{ if(source.audio==="mic"){ try{ await startMic(); msg("Microphone switched."); }catch(e){ msg(explain(e,"Microphone")); } } };
 
 /* ============ tab capture: YouTube or any other Chrome tab ============ */
-let tabStream=null, tabNode=null;
+let tabStream=null, tabNode=null, ytPc=null, ytPull=null, ytWanted=false;
+/* desktop: one path for everything the picker offers. mode is "window", "sound" or "youtube". */
+function stopTab(){
+  if(tabNode){ try{tabNode.disconnect()}catch(e){} tabNode=null; }
+  if(tabStream){ tabStream.getTracks().forEach(t=>t.stop()); tabStream=null; }
+  if(ytPc){ try{ytPc.close()}catch(e){} ytPc=null; }
+  if(ytPull){ ytPull.srcObject=null; ytPull=null; }
+}
+async function useTabStream(s,mode){
+  ensureAudio(); await ac.resume(); stopAudioSources(); stopCamera();
+  if(tabNode){ try{tabNode.disconnect()}catch(e){} tabNode=null; }
+  tabStream=s;
+  const at=s.getAudioTracks(), vt=s.getVideoTracks();
+  if(at.length){
+    /* sound arriving over the YouTube link only flows into the analyser while an element is also playing it */
+    if(mode==="youtube"){ ytPull=new Audio(); ytPull.muted=true; ytPull.srcObject=new MediaStream(at); ytPull.play().catch(()=>{}); }
+    tabNode=ac.createMediaStreamSource(new MediaStream(at)); tabNode.connect(bus); monitor.gain.value=0; source.audio="tab";
+  }
+  else msg("No sound came through. Check that something is playing on this computer, then choose again.");
+  if(!vt.length){ camVid.srcObject=null; source.video="none"; }
+  else{ camVid.srcObject=new MediaStream(vt); await camVid.play().catch(()=>{}); source.video="tab"; }
+  if(mode!=="youtube") vt[0]?.addEventListener("ended",()=>{ source.video="none"; if(source.audio==="tab") source.audio="none"; msg("Window capture stopped."); });
+  if(at.length) msg(mode==="youtube"?"Showing the YouTube window's video and sound. Play or change the video there. Choose another source to stop."
+    :mode==="sound"?"Listening to this computer's sound. Press play in YouTube or your player. Choose another source to stop."
+    :"Capturing that window's picture and this computer's sound. Press play there. Choose another source to stop.");
+  $("liveBtn").classList.remove("on"); $("demoBtn").classList.remove("on");
+}
 async function startTab(){
   $("intro").hidden=true;
+  const dc=window.desktopCapture;
+  let kind="source";
+  if(dc?.choose){ kind=(await dc.choose().catch(()=>null))?.kind||"cancel"; if(kind==="cancel"){ msg("Nothing was chosen."); return; } }
+  if(kind==="youtube") return startYouTube();
   if(!navigator.mediaDevices?.getDisplayMedia){ msg("Window capture isn't available here."); return; }
   let s;
   try{ s=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:30},audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false},preferCurrentTab:false,selfBrowserSurface:"exclude",surfaceSwitching:"include",systemAudio:"include"}); }
-  catch(e){ msg(e.name==="NotAllowedError"||e.name==="AbortError"?"No window was chosen.":e.name==="NotReadableError"?"That window couldn't be read. Try another one, or pick the whole screen.":"Window capture failed ("+e.name+")."); return; }
-  ensureAudio(); await ac.resume(); stopAudioSources(); stopCamera();
-  if(tabNode){ try{tabNode.disconnect()}catch(e){} tabNode=null; }
-  if(tabStream) tabStream.getTracks().forEach(t=>t.stop());
-  tabStream=s;
-  /* desktop: "Sound only" in the picker means no picture, so drop the video track */
-  const soundOnly=!!(await window.desktopCapture?.soundOnly?.().catch(()=>false));
-  if(soundOnly) s.getVideoTracks().forEach(t=>{ t.stop(); s.removeTrack(t); });
-  const at=s.getAudioTracks();
-  if(at.length){ tabNode=ac.createMediaStreamSource(new MediaStream(at)); tabNode.connect(bus); monitor.gain.value=0; source.audio="tab"; }
-  else msg("No sound came through. Check that something is playing on this computer, then choose the window again.");
-  if(soundOnly){ camVid.srcObject=null; source.video="none"; }
-  else{ camVid.srcObject=new MediaStream(s.getVideoTracks()); await camVid.play().catch(()=>{}); source.video="tab"; }
-  s.getVideoTracks()[0]?.addEventListener("ended",()=>{ source.video="none"; if(source.audio==="tab") source.audio="none"; msg("Window capture stopped."); });
-  if(at.length) msg(soundOnly?"Listening to this computer's sound. Press play in YouTube or your player. Choose another source to stop.":"Capturing that window's picture and this computer's sound. Press play there. Choose another source to stop.");
+  catch(e){ msg(e.name==="NotAllowedError"||e.name==="AbortError"?"Nothing was chosen.":e.name==="NotReadableError"?"That window couldn't be read. Try another one, or pick the whole screen.":"Window capture failed ("+e.name+")."); return; }
+  ytWanted=false; stopTab();
+  if(kind==="sound") s.getVideoTracks().forEach(t=>{ t.stop(); s.removeTrack(t); });
+  await useTabStream(s,kind==="sound"?"sound":"window");
+}
+/* YouTube: the desktop app opens its own YouTube window, which sends its video and sound here over a local link. */
+function startYouTube(){
+  ytWanted=true; stopTab();
+  ensureAudio(); ac.resume(); stopAudioSources(); stopCamera();
+  source.video="none"; source.audio="none";
+  window.desktopCapture.signal({type:"ready"});
+  msg("YouTube opened in its own window. Play a video there and it appears here.");
   $("liveBtn").classList.remove("on"); $("demoBtn").classList.remove("on");
 }
+const musicSdp=sdp=>sdp.replace(/a=fmtp:(\d+) ([^\r\n]*useinbandfec=1[^\r\n]*)/g,l=>/stereo=1/.test(l)?l:l+";stereo=1;maxaveragebitrate=256000");
+window.desktopCapture?.onSignal?.(async m=>{
+  try{
+    if(m.type==="hello"){ if(ytWanted) window.desktopCapture.signal({type:"ready"}); }
+    else if(m.type==="closed"){ if(ytWanted){ ytWanted=false; stopTab(); source.video="none"; if(source.audio==="tab") source.audio="none"; msg("The YouTube window was closed."); } }
+    else if(m.type==="offer"&&ytWanted){
+      /* every offer is a fresh link from the YouTube window (it reloads when you change page) */
+      stopTab();
+      const pc=ytPc=new RTCPeerConnection(), ms=new MediaStream(); let begun=false, timer=null;
+      pc.onicecandidate=e=>{ if(e.candidate) window.desktopCapture.signal({type:"ice",candidate:e.candidate.toJSON()}); };
+      pc.ontrack=e=>{ ms.addTrack(e.track); clearTimeout(timer); timer=setTimeout(()=>{ if(!begun&&ytPc===pc){ begun=true; useTabStream(ms,"youtube"); } },250); };
+      await pc.setRemoteDescription({type:"offer",sdp:m.sdp});
+      const a=await pc.createAnswer(); a.sdp=musicSdp(a.sdp);
+      await pc.setLocalDescription(a);
+      window.desktopCapture.signal({type:"answer",sdp:a.sdp});
+    }
+    else if(m.type==="ice"&&ytPc&&m.candidate) await ytPc.addIceCandidate(m.candidate);
+  }catch(e){ console.warn("youtube link",e); }
+});
 $("tabBtn").onclick=startTab;
 
 /* ============ demo birds + synthetic sky ============ */
@@ -1398,7 +1444,7 @@ function COMMANDS(){
   add("Views","Next view",()=>{ const o=VIEWS.filter(Boolean).map(v=>v[0]); setLayout(o[(o.indexOf(S.layout)+1)%o.length]); },"V");
   [["front","Front","5"],["side","Side","6"],["top","Top","7"],["three","Angled","8"],["reset","Reset","0"]].forEach(([k,n,key])=>add("Camera angle",n+" view",()=>setView(k),key));
   add("Source","Use camera and microphone",goLive);
-  add("Source","Use this computer's sound or another window",startTab);
+  add("Source","Use YouTube, this computer's sound or another window",startTab);
   add("Source","Open a recording",()=>$("fileIn").click());
   add("Source","Play demo birds",startDemo);
   add("Save",rec?"Stop recording":"Start recording",toggleRec,"R");

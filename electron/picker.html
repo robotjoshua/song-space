@@ -30,6 +30,13 @@ button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
 #sound b{display:block;font-weight:600;font-size:15px}
 #sound span{display:block;opacity:.72;font-size:13px}
 .note{color:var(--dim);margin:0 0 22px;font-size:13px}
+#yt{display:flex;gap:10px;margin-bottom:8px}
+#ytUrl{flex:1;min-width:0;padding:10px 12px;background:var(--tile);color:var(--fg);border:1px solid var(--line);font:inherit;outline:none}
+#ytUrl:focus{border-color:var(--fg)}
+#ytUrl::placeholder{color:var(--dim)}
+#ytGo{flex:none;width:150px;text-align:center;padding:10px 0;background:var(--fg);color:var(--bg);border:1px solid var(--fg);font-weight:600}
+#ytGo:hover,#ytGo:focus-visible{background:var(--bg);color:var(--fg)}
+#sound{background:var(--tile);color:var(--fg);border-color:var(--line)}
 footer{display:flex;justify-content:flex-end;padding:12px 24px 18px;border-top:1px solid var(--line)}
 #cancel{width:120px;text-align:center;padding:9px 0;border:1px solid var(--fg);font-weight:600}
 #cancel:hover,#cancel:focus-visible{background:var(--fg);color:var(--bg)}
@@ -41,6 +48,12 @@ footer{display:flex;justify-content:flex-end;padding:12px 24px 18px;border-top:1
   <p>Song Space hears everything playing on this computer. A window or screen adds its picture.</p>
 </header>
 <main>
+  <h2>YouTube, with its live video</h2>
+  <form id="yt">
+    <input id="ytUrl" type="text" spellcheck="false" autocomplete="off" placeholder="Paste a link, type a search, or leave empty to browse">
+    <button id="ytGo" type="submit">Open YouTube</button>
+  </form>
+  <p class="note">Opens YouTube in a Song Space window. The video shows here and only its sound is heard, even with that window behind this one.</p>
   <h2>Sound</h2>
   <button id="sound">
     <svg viewBox="0 0 34 34"><path d="M5 17v0M10 12v10M15 7v20M20 11v12M25 14v6M30 17v0"/></svg>
@@ -66,11 +79,13 @@ window.picker.onSources((sources)=>{
   document.getElementById("windows").replaceChildren(...wins.map(tile));
   if(!wins.length) document.getElementById("winNote").textContent="No open windows found. A minimized window is not listed; restore it and open this again, or use Sound only.";
   document.getElementById("screens").replaceChildren(...sources.filter(s=>s.kind==="screen").map(tile));
-  document.getElementById("sound").focus();
+  document.getElementById("ytUrl").focus();
 });
+document.getElementById("yt").onsubmit=(e)=>{ e.preventDefault(); window.picker.choose("youtube:"+document.getElementById("ytUrl").value.trim()); };
 document.getElementById("sound").onclick=()=>window.picker.choose("sound-only");
 document.getElementById("cancel").onclick=()=>window.picker.choose(null);
 addEventListener("keydown",(e)=>{ if(e.key==="Escape") window.picker.choose(null); });
+/* form-action is not covered by default-src: the form never leaves the page, the handler above answers */
 </script>
 </body>
 </html>
