@@ -357,7 +357,6 @@ body[data-make] .for-3d{display:none}
         <div class="gt">Show</div>
         <label class="tog">Camera picture<input type="checkbox" id="lyVideo" checked></label>
         <label class="tog">Song cloud<input type="checkbox" id="lyCloud" checked></label>
-        <label class="tog">Flocks on each chirp<input type="checkbox" id="lyFlock" checked></label>
         <label class="tog">Trails between points<input type="checkbox" id="lyTrail" checked></label>
       </div>
       <div class="group">
@@ -448,7 +447,7 @@ const msg=(t,urgent)=>{ const el=$("toast"); if(!t){ el.classList.remove("show")
 /* ============ settings ============ */
 const FEATURES={pitch:"Pitch",bright:"Brightness",noise:"Noisiness",loud:"Loudness",time:"Time"};
 const S={density:96,vidAmt:60,flare:60,sens:10,lo:1000,cloud:100,pt:100,style:"dots",pal:"mono",
-  lyVideo:true,lyCloud:true,lyFlock:true,lyTrail:true,box:true,presClean:true,presRec:true,
+  lyVideo:true,lyCloud:true,lyTrail:true,box:true,presClean:true,presRec:true,
   layout:"mix",spin:25,persp:55,win:0,ax:"pitch",ay:"bright",az:"noise",center:"fit",
   clockRing:"60",scoreSpan:20,types:"0",midiShift:"-24",
   px:3,pxh:3,shape:"square",ink:"mono1",thr:50,htAngle:45,bri:0,con:100,gam:100,blk:0,wht:100,edge:0,inv:false,sndPulse:true,sndAngle:true,sndLoud:false,wave:0,fxPreset:"clean"};
@@ -461,7 +460,7 @@ function bindUI(){
     el.oninput=()=>{ S[k]=+el.value; if(o) o.textContent=outFmt[k](S[k]); if(k==="density") rebuildGrid(); markCustom(k); };
   }
   for(const k of ["style","pal","layout","ax","ay","az","center","clockRing","types","midiShift","shape","ink"]){ $(k).value=S[k]; $(k).onchange=()=>{ S[k]=$(k).value; if(k==="layout") rebuildGrid(); if(k==="types") typesDirty=true; if(k==="style") updateFxUI(); markCustom(k); updateLegend(); }; }
-  for(const k of ["lyVideo","lyCloud","lyFlock","lyTrail","box","inv","sndPulse","sndAngle","sndLoud"]){ $(k).checked=S[k]; $(k).onchange=()=>{ S[k]=$(k).checked; markCustom(k); }; }
+  for(const k of ["lyVideo","lyCloud","lyTrail","box","inv","sndPulse","sndAngle","sndLoud"]){ $(k).checked=S[k]; $(k).onchange=()=>{ S[k]=$(k).checked; markCustom(k); }; }
   for(const k of ["presClean","presRec"]){ $(k).checked=S[k]; $(k).onchange=()=>{ S[k]=$(k).checked; document.body.classList.toggle("norecdot",!S.presRec); }; }
   document.body.classList.toggle("norecdot",!S.presRec);
   if(typeof updateFxUI==="function" && $("fxPreset").options.length) { updateFxUI(); }
@@ -724,7 +723,7 @@ const DAWN=(()=>{ const st=[[0,[0,0,0]],[.3,[38,38,38]],[.6,[120,120,120]],[.85,
   for(let i=0;i<256;i++){ const v=i/255; let k=0; while(k<st.length-2 && v>st[k+1][0]) k++;
     const [a,ca]=st[k],[b,cb]=st[k+1], t=(v-a)/(b-a); out.push(`rgb(${ca.map((c,j)=>Math.round(c+(cb[j]-c)*t)).join(",")})`); } return out; })();
 /* ============ song analysis ============ */
-const points=[]; const MAXP=9000; const flock=[];
+const points=[]; const MAXP=9000;
 let floor=-90, lastOn=false, cur={pitch:0,cent:0,flat:0,lvl:-120,on:false}, t0=performance.now(), birdAvg=0, birdLvl=0, bass=0, chirps=0;
 function analyse(){
   if(!analyser) return;
@@ -747,7 +746,7 @@ function analyse(){
     const pt={hz:pitch,f:{pitch:clamp(nx,-1,1),bright:clamp(ny,-1,1),noise:nz,loud:e*2-1},e,t:(performance.now()-t0)/1000,link:lastOn};
     points.push(pt);
     if(points.length>MAXP) points.shift();
-    if(!lastOn){ chirps++; fxPulse=1; if(S.lyFlock) spawnFlock(pitch,FMIN,FMAX); }
+    if(!lastOn){ chirps++; fxPulse=1; }
     pt.cid=trackCall(true,pitch,e,nz);
   } else if(lastOn) trackCall(false);
   lastOn=on;
@@ -758,12 +757,6 @@ function analyse(){
     sx.fillStyle=DAWN[Math.round(v*255)]; sx.fillRect(w-cw,y,cw,1); }
   // band line
   sx.fillStyle="rgba(255,255,255,.35)"; sx.fillRect(0,Math.round((1-FMIN/FMAX)*h),w,1);
-}
-function spawnFlock(pitch,FMIN,FMAX){
-  const h=clamp(Math.log(pitch/FMIN)/Math.log(FMAX/FMIN),0,1);
-  const x=rnd(W*.25,W*.95), y=H*(.85-h*.7), n=18+Math.random()*26|0, dir=rnd(-Math.PI*.9,-Math.PI*.1);
-  for(let i=0;i<n;i++){ const a=dir+rnd(-.5,.5), s=rnd(1.5,4.2); flock.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:rnd(100,190),max:190,hue:(30-h*120+360)%360,ph:rnd(0,TAU)}); }
-  if(flock.length>3000) flock.splice(0,flock.length-3000);
 }
 
 /* ============ 3D cloud view: smooth orbit camera ============ */
@@ -943,16 +936,6 @@ function drawField(F){
   }
   ctx.globalAlpha=1; ctx.restore();
   if(F.pip){ ctx.strokeStyle="rgba(255,255,255,.5)"; ctx.lineWidth=1; ctx.strokeRect(F.x+.5,F.y+.5,F.w-1,F.h-1); }
-}
-function drawFlock(){
-  ctx.globalCompositeOperation="lighter";
-  for(let i=flock.length-1;i>=0;i--){ const b=flock[i];
-    b.vx+=Math.sin(tick*.05+b.ph)*.05; b.vy+=Math.cos(tick*.04+b.ph)*.05-.012; b.vx*=.99; b.vy*=.99; b.x+=b.vx; b.y+=b.vy;
-    if(--b.life<=0){ flock.splice(i,1); continue; }
-    const a=b.life/b.max, w=Math.sin(tick*.4+b.ph)*2.6;
-    ctx.strokeStyle=`hsla(0,0%,${68+28*a}%,${a})`; ctx.lineWidth=1.2;
-    ctx.beginPath(); ctx.moveTo(b.x-3.2,b.y-w); ctx.lineTo(b.x,b.y); ctx.lineTo(b.x+3.2,b.y-w); ctx.stroke(); }
-  ctx.globalCompositeOperation="source-over";
 }
 
 /* ============ recording + snapshot ============ */
@@ -1453,7 +1436,6 @@ function loop(now){
     ctx.fillStyle=S.style==="dust"&&rc.field&&!rc.field.pip?"rgba(0,0,0,.18)":"#000000"; ctx.fillRect(0,0,W,H);
     renderMain(rc);
     $("status").hidden=!!rc.make||!!rc.quad;
-    if(S.lyFlock && !rc.make) drawFlock();
   }
   if(tick%3===0) updateReadout(now);
   if(S.layout!==shownView) updateViewUI();
@@ -1560,7 +1542,7 @@ function COMMANDS(){
   [...$("style").options].forEach((o,i)=>add("Filter style",o.textContent,()=>{ setSel("style",o.value); updateFxUI(); },["dots","lines","dust","ascii"].indexOf(o.value)>=0?String(["dots","lines","dust","ascii"].indexOf(o.value)+1):""));
   add("Filter style","Invert",()=>{ setTog("inv",!S.inv); markCustom("inv"); }); add("Filter style","Reset tone",()=>$("toneReset").click());
   [["mono","Black and white"],["auto","Follow the light"],["night","Night"],["gold","Golden hour"],["neon","Neon"],["thermal","Thermal"]].forEach(([k,n])=>add("Palette",n,()=>setSel("pal",k)));
-  [["lyVideo","camera points"],["lyCloud","song cloud"],["lyFlock","flocks"],["lyTrail","trails"],["box","box and labels"]].forEach(([k,n])=>add("Layers",(S[k]?"Hide ":"Show ")+n,()=>setTog(k,!S[k])));
+  [["lyVideo","camera points"],["lyCloud","song cloud"],["lyTrail","trails"],["box","box and labels"]].forEach(([k,n])=>add("Layers",(S[k]?"Hide ":"Show ")+n,()=>setTog(k,!S[k])));
   ["input","filter","view","layers","save"].forEach(t=>add("Adjust panel","Open "+t[0].toUpperCase()+t.slice(1)+" settings",()=>{ document.body.classList.remove("railclosed"); rebuildGrid(); showTab(t); }));
   add("Session","Start a fresh session",clearAll,"C");
   add("Session","Save this look",()=>$("savePre").click());
