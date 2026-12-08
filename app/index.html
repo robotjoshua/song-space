@@ -1439,7 +1439,7 @@ $("posterBtn").onclick=savePoster; $("midiBtn").onclick=exportMIDI;
 /* ============ loop ============ */
 let fps=60, lastT=performance.now(), acc=0, lastField={w:0,h:0}; const STEP=1000/60;
 function loop(now){
-  const dt=now-lastT; lastT=now; fps=fps*.95+(1000/Math.max(dt,1))*.05;
+  const dt=now-lastT; lastT=now; lastFrame=performance.now(); fps=fps*.95+(1000/Math.max(dt,1))*.05;
   if(!paused){
     tick++;
     sampleVideo();
@@ -1459,6 +1459,11 @@ function loop(now){
   if(S.layout!==shownView) updateViewUI();
   requestAnimationFrame(loop);
 }
+/* A minimized or hidden window gets almost no animation frames, and analysis rides on them, so the cloud would
+   stop filling while you watch the YouTube window. When frames stall, keep listening on a plain timer instead
+   (the desktop app turns off timer throttling, so this runs at full rate there). */
+let lastFrame=performance.now();
+setInterval(()=>{ if(!paused && performance.now()-lastFrame>150) analyse(); },STEP);
 /* ============ readout card ============ */
 const SRC_NAMES={none:"Nothing yet",demo:"Demo birds",camera:"Camera",mic:"Microphone",clip:"Recording",tab:"Browser tab"};
 const levelHist=new Array(90).fill(0);
