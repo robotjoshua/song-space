@@ -34,8 +34,14 @@ body{background:var(--ink);color:var(--bone);font:14px/1.45 var(--sans);overflow
 video{display:none}
 button,select,input{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--dawn);outline-offset:2px}
-body.hideui #topbar,body.hideui #drawer,body.hideui #bottom,body.hideui #status{opacity:0;pointer-events:none}
-#topbar,#drawer,#bottom,#status{transition:opacity .25s, transform .28s cubic-bezier(.2,.7,.2,1)}
+/* Presentation mode: only the picture. Controls, readout, toasts and (after a moment still) the cursor all go. */
+body.present #topbar,body.present #drawer,body.present #bottom,body.present #status,body.present #toast{opacity:0!important;pointer-events:none!important;visibility:hidden}
+body.present.still,body.present.still *{cursor:none!important}
+#topbar,#drawer,#bottom,#status{transition:opacity .25s, transform .28s cubic-bezier(.2,.7,.2,1), visibility .25s}
+#presentHint{position:fixed;left:50%;bottom:28px;transform:translate(-50%,6px);z-index:9;opacity:0;pointer-events:none;
+  font:500 11px/1 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--mist);transition:opacity .4s, transform .4s}
+#presentHint kbd{font:600 11px/1 var(--sans);color:var(--bone);border:1px solid var(--line);border-radius:5px;padding:3px 6px;margin:0 2px;letter-spacing:.04em}
+#presentHint.show{opacity:1;transform:translate(-50%,0)}
 
 /* ---------- top bar ---------- */
 #topbar{position:fixed;top:0;left:0;right:0;height:var(--bar);display:flex;align-items:center;gap:14px;padding:0 16px;
@@ -190,7 +196,8 @@ body[data-make] .for-3d{display:none}
   <div class="spacer"></div>
   <button class="tb" id="openRail" title="Adjust (P)"><svg viewBox="0 0 16 16"><path d="M2 4h7M12 4h2M2 12h3M8 12h6"/><circle cx="10.5" cy="4" r="1.6"/><circle cx="6.5" cy="12" r="1.6"/></svg><span class="lbl">Adjust</span></button>
   <button class="tb" id="cmdBtn" title="Search every action"><svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg><span class="lbl">Find</span><kbd id="cmdKey">⌘K</kbd></button>
-  <button class="tb" id="snapBtn" title="Save a snapshot (S)"><svg viewBox="0 0 16 16"><rect x="1.5" y="4" width="13" height="9.5" rx="2"/><circle cx="8" cy="8.7" r="2.6"/><path d="M5.5 4l1-2h3l1 2"/></svg><span class="lbl">Snapshot</span></button>
+  <button class="tb" id="presentBtn" title="Presentation mode: hide every control (H, Esc to leave)"><svg viewBox="0 0 16 16"><path d="M2 5.5V2h3.5M10.5 2H14v3.5M14 10.5V14h-3.5M5.5 14H2v-3.5"/></svg><span class="lbl">Present</span></button>
+  <button class="tb" id="snapBtn"title="Save a snapshot (S)"><svg viewBox="0 0 16 16"><rect x="1.5" y="4" width="13" height="9.5" rx="2"/><circle cx="8" cy="8.7" r="2.6"/><path d="M5.5 4l1-2h3l1 2"/></svg><span class="lbl">Snapshot</span></button>
   <button class="tb" id="recBtn" title="Record video with sound (R)"><i class="rdot"></i><span id="recTime">Record</span></button>
 </header>
 
@@ -378,6 +385,7 @@ body[data-make] .for-3d{display:none}
 </div>
 
 <div id="toast" role="status"></div>
+<div id="presentHint" aria-hidden="true">Presenting · <kbd>H</kbd> or <kbd>Esc</kbd> to show controls</div>
 <div id="msg" hidden></div>
 
 <div id="intro">
@@ -440,7 +448,7 @@ function bindUI(){
 function updateLegend(){ const f=k=>FEATURES[k].toLowerCase(); $("axes").textContent=["clock","score","cards"].includes(S.layout)?"":`Cloud: ${f(S.ax)} across, ${f(S.ay)} up, ${f(S.az)} in depth`; }
 
 /* ============ layout: where each layer draws ============ */
-function stageRect(){ const b=document.body.classList, hid=b.contains("hideui"), left=(W>900 && !b.contains("railclosed") && !hid)?364:0, top=hid?0:62, bot=hid?0:146; return {x:left,y:top,w:W-left,h:H-top-bot}; }
+function stageRect(){ const b=document.body.classList, hid=b.contains("present"), left=(W>900 && !b.contains("railclosed") && !hid)?364:0, top=hid?0:62, bot=hid?0:146; return {x:left,y:top,w:W-left,h:H-top-bot}; }
 function rects(){
   const s=stageRect(), L=S.layout;
   if(L==="split"){ const hw=s.w/2; return {field:{x:s.x,y:s.y,w:hw,h:s.h}, cloud:{x:s.x+hw,y:s.y,w:hw,h:s.h}}; }
@@ -939,6 +947,32 @@ function toggleRec(){
 function snapshot(){ cv.toBlob(b=>{ if(b){ saveBlob(b,`song-space-${stamp()}.png`); msg("Snapshot saved to your Downloads."); } },"image/png"); }
 function fullscreen(){ if(document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(()=>{}); }
 
+/* Presentation mode: full screen with nothing but the picture. H toggles, Esc leaves.
+   It goes full screen itself, and leaving full screen (Esc, F, the OS) ends it; if the window was already
+   full screen it stays that way afterwards. The cursor hides after two seconds without moving. */
+let presentFs=false, stillTm=0, hintTm=0;
+const presenting=()=>document.body.classList.contains("present");
+function wake(){ document.body.classList.remove("still"); clearTimeout(stillTm); if(presenting()) stillTm=setTimeout(()=>document.body.classList.add("still"),2000); }
+function setPresent(on){
+  if(on===presenting()) return;
+  const b=document.body.classList, hint=$("presentHint");
+  b.toggle("present",on); clearTimeout(hintTm);
+  if(on){
+    msg(""); document.activeElement?.blur?.();
+    presentFs=!document.fullscreenElement;
+    if(presentFs) document.documentElement.requestFullscreen?.().catch(()=>{ presentFs=false; });
+    hint.classList.add("show"); hintTm=setTimeout(()=>hint.classList.remove("show"),2800);
+  } else {
+    hint.classList.remove("show");
+    if(presentFs && document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+    presentFs=false;
+  }
+  wake(); rebuildGrid();
+}
+const togglePresent=()=>setPresent(!presenting());
+document.addEventListener("fullscreenchange",()=>{ if(!document.fullscreenElement && presentFs && presenting()) setPresent(false); });
+addEventListener("pointermove",wake,{passive:true});
+
 /* ============ looks (presets) ============ */
 $("savePre").onclick=()=>{ try{ localStorage.setItem("songspace-look",JSON.stringify(S)); msg("Saved everything in this browser."); }catch(e){ msg("Couldn't save here."); } };
 $("loadPre").onclick=()=>{ try{ const v=JSON.parse(localStorage.getItem("songspace-look")||"null"); if(!v){ msg("No saved look yet."); return; } Object.assign(S,v); if(v.wave===undefined) S.wave=0; bindUI(); rebuildGrid(); fillPresetSelect(); updateFxUI(); msg("Loaded your saved setup."); }catch(e){ msg("Couldn't load the saved look."); } };
@@ -1302,7 +1336,7 @@ let paused=false;
 $("liveBtn").onclick=goLive; $("introLive").onclick=goLive;
 $("demoBtn").onclick=startDemo; $("introDemo").onclick=startDemo;
 $("fileIn").onchange=e=>{ const f=e.target.files[0]; if(f) startFile(f); e.target.value=""; };
-$("recBtn").onclick=toggleRec; $("snapBtn").onclick=snapshot; $("fsBtn").onclick=fullscreen;
+$("recBtn").onclick=toggleRec; $("snapBtn").onclick=snapshot; $("fsBtn").onclick=fullscreen; $("presentBtn").onclick=()=>setPresent(true);
 function clearAll(){ points.length=0; t0=performance.now(); calls.length=0; typeOfCall.clear(); typeStats=[]; typeCount=1; curCall=null; sessionStart=Date.now(); msg("Cleared. Starting a fresh session."); }
 $("clearBtn").onclick=clearAll;
 addEventListener("keydown",e=>{
@@ -1310,7 +1344,8 @@ addEventListener("keydown",e=>{
   const k=e.key.toLowerCase();
   if(k===" "){ e.preventDefault(); paused=!paused; msg(paused?"Paused. Press Space to resume.":""); }
   else if(k==="r") toggleRec(); else if(k==="s") snapshot(); else if(k==="f") fullscreen();
-  else if(k==="h"){ document.body.classList.toggle("hideui"); rebuildGrid(); }
+  else if(k==="h") togglePresent();
+  else if(k==="escape" && presenting()) setPresent(false);
   else if(k==="c") clearAll();
   else if("1234".includes(k)){ S.style=["dots","lines","dust","ascii"][+k-1]; $("style").value=S.style; markCustom("style"); updateFxUI(); }
   else if(k==="["||k==="]") stepPreset(k==="]"?1:-1);
@@ -1453,7 +1488,7 @@ function COMMANDS(){
   add("Save","Save MIDI",exportMIDI);
   add("Display","Full screen",fullscreen,"F");
   add("Display",document.body.classList.contains("railclosed")?"Open the adjust panel":"Close the adjust panel",toggleRail,"P");
-  add("Display","Hide or show all controls",()=>{ document.body.classList.toggle("hideui"); rebuildGrid(); },"H");
+  add("Display","Presentation mode (hide all controls)",()=>setPresent(true),"H");
   add("Display",paused?"Resume":"Pause",()=>{ paused=!paused; msg(paused?"Paused. Press Space to resume.":"Resumed."); },"Space");
   [["fit","Fill the box"],["hub","Average in the middle"],["radial","Radial bloom"],["fixed","True positions"]].forEach(([k,n])=>add("Centering",n,()=>setSel("center",k)));
   allPresets().forEach(p=>add("Filter presets",p[1],()=>applyPreset(p[0])));
