@@ -38,10 +38,17 @@ button,select,input{font:inherit;color:inherit}
 body.present #topbar,body.present #drawer,body.present #bottom,body.present #status,body.present #toast{opacity:0!important;pointer-events:none!important;visibility:hidden}
 body.present.still,body.present.still *{cursor:none!important}
 #topbar,#drawer,#bottom,#status{transition:opacity .25s, transform .28s cubic-bezier(.2,.7,.2,1), visibility .25s}
-#presentHint{position:fixed;left:50%;bottom:28px;transform:translate(-50%,6px);z-index:9;opacity:0;pointer-events:none;
-  font:500 11px/1 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--mist);transition:opacity .4s, transform .4s}
+#presentHint{position:fixed;left:50%;bottom:28px;transform:translate(-50%,6px);z-index:9;opacity:0;pointer-events:none;white-space:nowrap;
+  font:500 11px/1 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:#BDBDBD;transition:opacity .4s, transform .4s;
+  background:rgba(0,0,0,.82);border:1px solid var(--line);border-radius:999px;padding:9px 14px}
 #presentHint kbd{font:600 11px/1 var(--sans);color:var(--bone);border:1px solid var(--line);border-radius:5px;padding:3px 6px;margin:0 2px;letter-spacing:.04em}
 #presentHint.show{opacity:1;transform:translate(-50%,0)}
+/* Problems still get through while presenting, as a black strip low on the screen. */
+#toast.urgent{background:var(--ink);color:var(--bone);border:1px solid var(--bone)}
+body.present #toast.urgent.show{opacity:1!important;visibility:visible!important;bottom:76px}
+/* Recording dot: page-level, so it is never in the recorded canvas. */
+#recDot{position:fixed;top:16px;right:16px;z-index:9;width:8px;height:8px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.65);display:none;pointer-events:none;animation:pulse 1.6s infinite}
+body.present.recording:not(.norecdot) #recDot{display:block}
 
 /* ---------- top bar ---------- */
 #topbar{position:fixed;top:0;left:0;right:0;height:var(--bar);display:flex;align-items:center;gap:14px;padding:0 16px;
@@ -169,6 +176,11 @@ body[data-make] .for-3d{display:none}
 .pitem.sel{background:var(--slate-2);box-shadow:inset 2px 0 0 var(--dawn)}
 .pitem kbd{font:12px var(--sans);color:var(--mist);border:1px solid var(--line);border-radius:5px;padding:1px 6px}
 .pempty{padding:18px;color:var(--mist)}
+/* Keep the source names on one line as the bar narrows: drop the tagline and the Ctrl K hint, then the Find /
+   Snapshot / Present labels. Below ~1000px the names wrap as before. */
+@media (min-width:1001px){ .src{white-space:nowrap} }
+@media (max-width:1360px){ .brand i,#cmdKey{display:none} }
+@media (max-width:1180px){ #cmdBtn .lbl,#snapBtn .lbl,#presentBtn .lbl{display:none} }
 @media (max-width:900px){ :root{--drawer:min(340px,calc(100vw - 24px))} .brand i{display:none} #status{display:none} .tb .lbl{display:none} }
 @media (max-width:640px){ .tiles{grid-template-columns:1fr} .sources .src span{display:none} #snapBtn,#cmdBtn{display:none} #topbar{gap:8px;padding:0 10px} .brand b{font-size:18px} #recTime{display:none} }
 @media (prefers-reduced-motion:reduce){ *{transition:none!important;animation:none!important} }
@@ -196,7 +208,7 @@ body[data-make] .for-3d{display:none}
   <div class="spacer"></div>
   <button class="tb" id="openRail" title="Adjust (P)"><svg viewBox="0 0 16 16"><path d="M2 4h7M12 4h2M2 12h3M8 12h6"/><circle cx="10.5" cy="4" r="1.6"/><circle cx="6.5" cy="12" r="1.6"/></svg><span class="lbl">Adjust</span></button>
   <button class="tb" id="cmdBtn" title="Search every action"><svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg><span class="lbl">Find</span><kbd id="cmdKey">⌘K</kbd></button>
-  <button class="tb" id="presentBtn" title="Presentation mode: hide every control (H, Esc to leave)"><svg viewBox="0 0 16 16"><path d="M2 5.5V2h3.5M10.5 2H14v3.5M14 10.5V14h-3.5M5.5 14H2v-3.5"/></svg><span class="lbl">Present</span></button>
+  <button class="tb" id="presentBtn" title="Present (H)" aria-label="Present"><svg viewBox="0 0 16 16"><path d="M2 5.5V2h3.5M10.5 2H14v3.5M14 10.5V14h-3.5M5.5 14H2v-3.5"/></svg><span class="lbl">Present</span></button>
   <button class="tb" id="snapBtn"title="Save a snapshot (S)"><svg viewBox="0 0 16 16"><rect x="1.5" y="4" width="13" height="9.5" rx="2"/><circle cx="8" cy="8.7" r="2.6"/><path d="M5.5 4l1-2h3l1 2"/></svg><span class="lbl">Snapshot</span></button>
   <button class="tb" id="recBtn" title="Record video with sound (R)"><i class="rdot"></i><span id="recTime">Record</span></button>
 </header>
@@ -353,6 +365,12 @@ body[data-make] .for-3d{display:none}
         <label class="f"><span>Cloud size<output id="oCloud"></output></span><input type="range" id="cloud" min="40" max="200" value="100"></label>
         <label class="f"><span>Point size<output id="oPt"></output></span><input type="range" id="pt" min="50" max="300" value="100"></label>
       </div>
+      <div class="group">
+        <div class="gt">While presenting</div>
+        <label class="tog">Hide the box and labels<input type="checkbox" id="presClean" checked></label>
+        <label class="tog">Show a dot while recording<input type="checkbox" id="presRec" checked></label>
+        <div class="note">The dot sits on top of the window, so it never appears in the recording. C, R, V, X and 1–4 need a second press while presenting; hold Shift to drag or zoom.</div>
+      </div>
     </div>
 
     <!-- SAVE -->
@@ -385,7 +403,8 @@ body[data-make] .for-3d{display:none}
 </div>
 
 <div id="toast" role="status"></div>
-<div id="presentHint" aria-hidden="true">Presenting · <kbd>H</kbd> or <kbd>Esc</kbd> to show controls</div>
+<div id="presentHint" aria-hidden="true"></div>
+<div id="recDot" aria-hidden="true"></div>
 <div id="msg" hidden></div>
 
 <div id="intro">
@@ -423,12 +442,13 @@ function resize(){
   sc.width=Math.max(1,sc.clientWidth*dpr); sc.height=Math.max(1,sc.clientHeight*dpr); sx.fillStyle="#000000"; sx.fillRect(0,0,sc.width,sc.height);
   rebuildGrid();
 }
-const msg=t=>{ const el=$("toast"); if(!t){ el.classList.remove("show"); return; } el.textContent=t; el.classList.add("show"); clearTimeout(msg.tm); msg.tm=setTimeout(()=>el.classList.remove("show"),Math.min(9000,2600+t.length*45)); };
+/* msg(text, urgent): urgent messages are problems (a source lost, the recorder failing) and still show in presentation mode. */
+const msg=(t,urgent)=>{ const el=$("toast"); if(!t){ el.classList.remove("show"); return; } el.textContent=t; el.classList.toggle("urgent",!!urgent); el.classList.add("show"); clearTimeout(msg.tm); msg.tm=setTimeout(()=>el.classList.remove("show"),Math.min(9000,2600+t.length*45)); };
 
 /* ============ settings ============ */
 const FEATURES={pitch:"Pitch",bright:"Brightness",noise:"Noisiness",loud:"Loudness",time:"Time"};
 const S={density:96,vidAmt:60,flare:60,sens:10,lo:1000,cloud:100,pt:100,style:"dots",pal:"mono",
-  lyVideo:true,lyCloud:true,lyFlock:true,lyTrail:true,box:true,
+  lyVideo:true,lyCloud:true,lyFlock:true,lyTrail:true,box:true,presClean:true,presRec:true,
   layout:"mix",spin:25,persp:55,win:0,ax:"pitch",ay:"bright",az:"noise",center:"fit",
   clockRing:"60",scoreSpan:20,types:"0",midiShift:"-24",
   px:3,pxh:3,shape:"square",ink:"mono1",thr:50,htAngle:45,bri:0,con:100,gam:100,blk:0,wht:100,edge:0,inv:false,sndPulse:true,sndAngle:true,sndLoud:false,wave:0,fxPreset:"clean"};
@@ -442,6 +462,8 @@ function bindUI(){
   }
   for(const k of ["style","pal","layout","ax","ay","az","center","clockRing","types","midiShift","shape","ink"]){ $(k).value=S[k]; $(k).onchange=()=>{ S[k]=$(k).value; if(k==="layout") rebuildGrid(); if(k==="types") typesDirty=true; if(k==="style") updateFxUI(); markCustom(k); updateLegend(); }; }
   for(const k of ["lyVideo","lyCloud","lyFlock","lyTrail","box","inv","sndPulse","sndAngle","sndLoud"]){ $(k).checked=S[k]; $(k).onchange=()=>{ S[k]=$(k).checked; markCustom(k); }; }
+  for(const k of ["presClean","presRec"]){ $(k).checked=S[k]; $(k).onchange=()=>{ S[k]=$(k).checked; document.body.classList.toggle("norecdot",!S.presRec); }; }
+  document.body.classList.toggle("norecdot",!S.presRec);
   if(typeof updateFxUI==="function" && $("fxPreset").options.length) { updateFxUI(); }
   updateLegend();
 }
@@ -525,11 +547,11 @@ async function goLive(){
   try{ await startCamera(); ok.push("camera"); }catch(e){ bad.push(explain(e,"Camera")); if(source.video==="camera") source.video="none"; }
   try{ await startMic(); ok.push("mic"); }catch(e){ bad.push(explain(e,"Microphone")); }
   await listDevices();
-  msg(bad.length? bad.join(" ") : `Live: ${ok.join(" + ")}. Make some noise or wait for a bird.`);
+  msg(bad.length? bad.join(" ") : `Live: ${ok.join(" + ")}. Make some noise or wait for a bird.`, bad.length>0);
   $("liveBtn").classList.toggle("on",ok.length>0); $("demoBtn").classList.remove("on");
 }
-$("camSel").onchange=async()=>{ if(source.video==="camera"){ try{ await startCamera(); msg("Camera switched."); }catch(e){ msg(explain(e,"Camera")); } } };
-$("micSel").onchange=async()=>{ if(source.audio==="mic"){ try{ await startMic(); msg("Microphone switched."); }catch(e){ msg(explain(e,"Microphone")); } } };
+$("camSel").onchange=async()=>{ if(source.video==="camera"){ try{ await startCamera(); msg("Camera switched."); }catch(e){ msg(explain(e,"Camera"),1); } } };
+$("micSel").onchange=async()=>{ if(source.audio==="mic"){ try{ await startMic(); msg("Microphone switched."); }catch(e){ msg(explain(e,"Microphone"),1); } } };
 
 /* ============ tab capture: YouTube or any other Chrome tab ============ */
 let tabStream=null, tabNode=null, ytPc=null, ytPull=null, ytWanted=false;
@@ -550,10 +572,10 @@ async function useTabStream(s,mode){
     if(mode==="youtube"){ ytPull=new Audio(); ytPull.muted=true; ytPull.srcObject=new MediaStream(at); ytPull.play().catch(()=>{}); }
     tabNode=ac.createMediaStreamSource(new MediaStream(at)); tabNode.connect(bus); monitor.gain.value=0; source.audio="tab";
   }
-  else msg("No sound came through. Check that something is playing on this computer, then choose again.");
+  else msg("No sound came through. Check that something is playing on this computer, then choose again.",1);
   if(!vt.length){ camVid.srcObject=null; source.video="none"; }
   else{ camVid.srcObject=new MediaStream(vt); await camVid.play().catch(()=>{}); source.video="tab"; }
-  if(mode!=="youtube") vt[0]?.addEventListener("ended",()=>{ source.video="none"; if(source.audio==="tab") source.audio="none"; msg("Window capture stopped."); });
+  if(mode!=="youtube") vt[0]?.addEventListener("ended",()=>{ source.video="none"; if(source.audio==="tab") source.audio="none"; msg("Window capture stopped.",1); });
   if(at.length) msg(mode==="youtube"?"Showing the YouTube window's video and sound. Play or change the video there. Choose another source to stop."
     :mode==="sound"?"Listening to this computer's sound. Press play in YouTube or your player. Choose another source to stop."
     :"Capturing that window's picture and this computer's sound. Press play there. Choose another source to stop.");
@@ -565,10 +587,10 @@ async function startTab(){
   let kind="source";
   if(dc?.choose){ kind=(await dc.choose().catch(()=>null))?.kind||"cancel"; if(kind==="cancel"){ msg("Nothing was chosen."); return; } }
   if(kind==="youtube") return startYouTube();
-  if(!navigator.mediaDevices?.getDisplayMedia){ msg("Window capture isn't available here."); return; }
+  if(!navigator.mediaDevices?.getDisplayMedia){ msg("Window capture isn't available here.",1); return; }
   let s;
   try{ s=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:30},audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false},preferCurrentTab:false,selfBrowserSurface:"exclude",surfaceSwitching:"include",systemAudio:"include"}); }
-  catch(e){ msg(e.name==="NotAllowedError"||e.name==="AbortError"?"Nothing was chosen.":e.name==="NotReadableError"?"That window couldn't be read. Try another one, or pick the whole screen.":"Window capture failed ("+e.name+")."); return; }
+  catch(e){ const none=e.name==="NotAllowedError"||e.name==="AbortError"; msg(none?"Nothing was chosen.":e.name==="NotReadableError"?"That window couldn't be read. Try another one, or pick the whole screen.":"Window capture failed ("+e.name+").",!none); return; }
   ytWanted=false; stopTab();
   if(kind==="sound") s.getVideoTracks().forEach(t=>{ t.stop(); s.removeTrack(t); });
   await useTabStream(s,kind==="sound"?"sound":"window");
@@ -586,7 +608,7 @@ const musicSdp=sdp=>sdp.replace(/a=fmtp:(\d+) ([^\r\n]*useinbandfec=1[^\r\n]*)/g
 window.desktopCapture?.onSignal?.(async m=>{
   try{
     if(m.type==="hello"){ if(ytWanted) window.desktopCapture.signal({type:"ready"}); }
-    else if(m.type==="closed"){ if(ytWanted){ ytWanted=false; stopTab(); source.video="none"; if(source.audio==="tab") source.audio="none"; msg("The YouTube window was closed."); } }
+    else if(m.type==="closed"){ if(ytWanted){ ytWanted=false; stopTab(); source.video="none"; if(source.audio==="tab") source.audio="none"; msg("The YouTube window was closed.",1); } }
     else if(m.type==="offer"&&ytWanted){
       /* every offer is a fresh link from the YouTube window (it reloads when you change page) */
       stopTab();
@@ -638,7 +660,7 @@ async function startFile(f){
   if(!fileNode) fileNode=ac.createMediaElementSource(fileVid);
   fileNode.connect(bus); monitor.gain.value=1;
   try{ await fileVid.play(); source.audio="clip"; if(f.type.startsWith("video")){ stopCamera(); source.video="clip"; } msg("Playing "+f.name); }
-  catch(e){ msg("That file couldn't play. Try .mp3, .m4a, .wav, .mp4 or .webm."); }
+  catch(e){ msg("That file couldn't play. Try .mp3, .m4a, .wav, .mp4 or .webm.",1); }
 }
 
 /* ============ video sampling ============ */
@@ -757,7 +779,8 @@ function setView(name){
 function syncZoom(){ $("zoomR").value=Math.round(tgt.zoom*100); $("oZoomR").textContent=Math.round(tgt.zoom*100)+"%"; }
 cv.addEventListener("contextmenu",e=>e.preventDefault());
 cv.addEventListener("pointerdown",e=>{
-  drag={x:e.clientX,y:e.clientY,pan:e.shiftKey||e.button===2||e.button===1,yaw:tgt.yaw,pitch:tgt.pitch,panX:tgt.panX,panY:tgt.panY};
+  if(presenting() && !e.shiftKey) return;            // presenting: the picture only moves with Shift held
+  drag={x:e.clientX,y:e.clientY,pan:(e.shiftKey && !presenting())||e.button===2||e.button===1,yaw:tgt.yaw,pitch:tgt.pitch,panX:tgt.panX,panY:tgt.panY};
   cv.setPointerCapture(e.pointerId); cv.style.cursor=drag.pan?"move":"grabbing";
 });
 cv.addEventListener("pointermove",e=>{
@@ -774,8 +797,11 @@ const endDrag=e=>{
   drag=null; cv.style.cursor="grab";
 };
 cv.addEventListener("pointerup",endDrag); cv.addEventListener("pointercancel",endDrag);
-cv.addEventListener("dblclick",()=>{ if(S.layout==="quad"){ S.layout="cloud"; $("layout").value="cloud"; msg("Showing "+$("center").selectedOptions[0].text+". Press V to cycle layouts."); } else setView("reset"); });
-cv.addEventListener("wheel",e=>{ e.preventDefault(); const f=Math.exp(-e.deltaY*(e.ctrlKey?.01:.0015)); tgt.zoom=clamp(tgt.zoom*f,.3,4); syncZoom(); },{passive:false});
+cv.addEventListener("dblclick",e=>{ if(presenting() && !e.shiftKey) return; if(S.layout==="quad"){ S.layout="cloud"; $("layout").value="cloud"; msg("Showing "+$("center").selectedOptions[0].text+". Press V to cycle layouts."); } else setView("reset"); });
+cv.addEventListener("wheel",e=>{ e.preventDefault();
+  if(presenting() && !e.shiftKey) return;
+  const dy=presenting() && !e.deltaY ? e.deltaX : e.deltaY;   // Shift turns a mouse wheel sideways on Windows
+  const f=Math.exp(-dy*(e.ctrlKey?.01:.0015)); tgt.zoom=clamp(tgt.zoom*f,.3,4); syncZoom(); },{passive:false});
 $("zoomR").oninput=e=>{ tgt.zoom=+e.target.value/100; $("oZoomR").textContent=e.target.value+"%"; };
 document.querySelectorAll("button[data-view]").forEach(b=>b.onclick=()=>setView(b.dataset.view));
 function updateCamera(){
@@ -831,7 +857,8 @@ function drawCloud(rect,mode=S.center){
     if(mode==="radial"){ const th=(x+1)*Math.PI, r=.12+(y+1)*.44; x=r*Math.cos(th); y=r*Math.sin(th); z=z*.45; }
     P.push(project(x,-y,z));
   }
-  if(S.box && (mode==="hub"||mode==="radial")){
+  const box=S.box && !(S.presClean && presenting());
+  if(box && (mode==="hub"||mode==="radial")){
     ctx.strokeStyle="rgba(255,255,255,.28)"; ctx.lineWidth=1; ctx.beginPath();
     for(const [a,b] of [[[-1.2,0,0],[1.2,0,0]],[[0,-1.2,0],[0,1.2,0]],[[0,0,-1.2],[0,0,1.2]]]){ const A=project(...a),B=project(...b); ctx.moveTo(A[0],A[1]); ctx.lineTo(B[0],B[1]); }
     ctx.stroke();
@@ -842,7 +869,7 @@ function drawCloud(rect,mode=S.center){
     if(mode==="hub"){ lab(up(S.ax)+" +",1.22,0,0); lab(up(S.ay)+" +",0,-1.24,0); lab(up(S.az)+" +",0,0,1.26); lab("Average",0,0,0); }
     else { lab(up(S.ax)+" goes around the circle",.6,-.6,0); lab(up(S.ay)+": low at center, high outside",0,-1.24,0); }
   }
-  if(S.box && (mode==="fixed"||mode==="fit")){
+  if(box && (mode==="fixed"||mode==="fit")){
     ctx.strokeStyle="rgba(150,150,150,.18)"; ctx.lineWidth=1;
     const v=[]; for(const x of[-1,1])for(const y of[-1,1])for(const z of[-1,1]) v.push(project(x,y,z));
     ctx.beginPath(); for(const [a,b] of [[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]]){ ctx.moveTo(v[a][0],v[a][1]); ctx.lineTo(v[b][0],v[b][1]); } ctx.stroke();
@@ -934,14 +961,14 @@ function saveBlob(blob,name){ const a=document.createElement("a"); a.href=URL.cr
 const stamp=()=>new Date().toISOString().slice(0,19).replace(/[:T]/g,"-");
 function toggleRec(){
   if(rec){ rec.stop(); return; }
-  if(!window.MediaRecorder){ msg("Recording isn't supported here."); return; }
+  if(!window.MediaRecorder){ msg("Recording isn't supported here.",1); return; }
   ensureAudio();
   const tracks=[...cv.captureStream(60).getVideoTracks(), ...recDest.stream.getAudioTracks()];
   const type=["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"].find(t=>MediaRecorder.isTypeSupported(t));
-  try{ rec=new MediaRecorder(new MediaStream(tracks),{mimeType:type,videoBitsPerSecond:12e6}); }catch(e){ msg("Recorder failed to start."); rec=null; return; }
+  try{ rec=new MediaRecorder(new MediaStream(tracks),{mimeType:type,videoBitsPerSecond:12e6}); }catch(e){ msg("Recorder failed to start.",1); rec=null; return; }
   recChunks=[]; rec.ondataavailable=e=>{ if(e.data.size) recChunks.push(e.data); };
-  rec.onstop=()=>{ saveBlob(new Blob(recChunks,{type:"video/webm"}),`song-space-${stamp()}.webm`); rec=null; $("recBtn").classList.remove("rec"); $("recTime").textContent="Record"; msg("Saved the recording to your Downloads."); };
-  rec.start(500); recStart=performance.now(); $("recBtn").classList.add("rec");
+  rec.onstop=()=>{ saveBlob(new Blob(recChunks,{type:"video/webm"}),`song-space-${stamp()}.webm`); rec=null; $("recBtn").classList.remove("rec"); document.body.classList.remove("recording"); $("recTime").textContent="Record"; msg("Saved the recording to your Downloads."); };
+  rec.start(500); recStart=performance.now(); $("recBtn").classList.add("rec"); document.body.classList.add("recording");
   msg("Recording the canvas with sound. Press R or Stop to save.");
 }
 function snapshot(){ cv.toBlob(b=>{ if(b){ saveBlob(b,`song-space-${stamp()}.png`); msg("Snapshot saved to your Downloads."); } },"image/png"); }
@@ -949,21 +976,28 @@ function fullscreen(){ if(document.fullscreenElement) document.exitFullscreen();
 
 /* Presentation mode: full screen with nothing but the picture. H toggles, Esc leaves.
    It goes full screen itself, and leaving full screen (Esc, F, the OS) ends it; if the window was already
-   full screen it stays that way afterwards. The cursor hides after two seconds without moving. */
+   full screen it stays that way afterwards. The cursor hides after two seconds without moving.
+   While presenting, keys that change or lose something need a second press (guardKey), the mouse only
+   moves the picture with Shift held, and on a touch screen a long press anywhere leaves. */
 let presentFs=false, stillTm=0, hintTm=0;
 const presenting=()=>document.body.classList.contains("present");
+const TOUCH=matchMedia("(hover:none) and (pointer:coarse)").matches;
 function wake(){ document.body.classList.remove("still"); clearTimeout(stillTm); if(presenting()) stillTm=setTimeout(()=>document.body.classList.add("still"),2000); }
+function presentNote(html,ms=2800){
+  const h=$("presentHint"); clearTimeout(hintTm);
+  if(!html){ h.classList.remove("show"); return; }
+  h.innerHTML=html; h.classList.add("show"); hintTm=setTimeout(()=>h.classList.remove("show"),ms);
+}
 function setPresent(on){
   if(on===presenting()) return;
-  const b=document.body.classList, hint=$("presentHint");
-  b.toggle("present",on); clearTimeout(hintTm);
+  document.body.classList.toggle("present",on); armed=""; endHold();
   if(on){
     msg(""); document.activeElement?.blur?.();
     presentFs=!document.fullscreenElement;
     if(presentFs) document.documentElement.requestFullscreen?.().catch(()=>{ presentFs=false; });
-    hint.classList.add("show"); hintTm=setTimeout(()=>hint.classList.remove("show"),2800);
+    presentNote(TOUCH?"Presenting · Hold anywhere to show controls":"Presenting · <kbd>H</kbd> or <kbd>Esc</kbd> to show controls");
   } else {
-    hint.classList.remove("show");
+    presentNote("");
     if(presentFs && document.fullscreenElement) document.exitFullscreen().catch(()=>{});
     presentFs=false;
   }
@@ -972,6 +1006,30 @@ function setPresent(on){
 const togglePresent=()=>setPresent(!presenting());
 document.addEventListener("fullscreenchange",()=>{ if(!document.fullscreenElement && presentFs && presenting()) setPresent(false); });
 addEventListener("pointermove",wake,{passive:true});
+
+/* Keys that would clear, record or visibly switch something run only on a second press within 2 s.
+   Space, F, S, H, Esc, [ ], the arrows, + and -, and the camera angles stay one press. P does nothing. */
+const LOCKED={c:"clear the session",r:"start recording",v:"change the view",x:"change the centering",
+  1:"change the filter style",2:"change the filter style",3:"change the filter style",4:"change the filter style"};
+let armed="", armedTm=0;
+function guardKey(k){            // true = swallow this key
+  if(k==="p") return true;
+  if(!LOCKED[k] || (k==="r" && rec)) return false;   // stopping a recording is always one press
+  if(armed===k){ armed=""; clearTimeout(armedTm); presentNote(""); return false; }
+  armed=k; clearTimeout(armedTm); armedTm=setTimeout(()=>{ armed=""; },2000);
+  presentNote(`Press <kbd>${k.toUpperCase()}</kbd> again to ${LOCKED[k]}`,2000);
+  return true;
+}
+
+/* Touch: hold one finger still for 0.8 s to leave presentation mode. */
+let hold=null;
+function endHold(){ if(hold){ clearTimeout(hold.t); hold=null; } }
+addEventListener("pointerdown",e=>{
+  if(!presenting() || (e.pointerType!=="touch" && e.pointerType!=="pen")) return;
+  endHold(); hold={id:e.pointerId,x:e.clientX,y:e.clientY,t:setTimeout(()=>{ hold=null; setPresent(false); },800)};
+},true);
+addEventListener("pointermove",e=>{ if(hold && e.pointerId===hold.id && Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>12) endHold(); },true);
+addEventListener("pointerup",endHold,true); addEventListener("pointercancel",endHold,true);
 
 /* ============ looks (presets) ============ */
 $("savePre").onclick=()=>{ try{ localStorage.setItem("songspace-look",JSON.stringify(S)); msg("Saved everything in this browser."); }catch(e){ msg("Couldn't save here."); } };
@@ -1342,6 +1400,7 @@ $("clearBtn").onclick=clearAll;
 addEventListener("keydown",e=>{
   if(e.target.tagName==="SELECT"||e.target.tagName==="INPUT") return;
   const k=e.key.toLowerCase();
+  if(presenting() && !e.ctrlKey && !e.metaKey && !e.altKey && guardKey(k)) return;
   if(k===" "){ e.preventDefault(); paused=!paused; msg(paused?"Paused. Press Space to resume.":""); }
   else if(k==="r") toggleRec(); else if(k==="s") snapshot(); else if(k==="f") fullscreen();
   else if(k==="h") togglePresent();
