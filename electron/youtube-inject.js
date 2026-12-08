@@ -25,14 +25,17 @@
   };
 
   function tapAudio(v) {
-    // A new video (or an advert) gives the element new tracks: the old one ends, so look again.
-    if (audio && audio.readyState === 'live' && owner === v) return;
+    // When the element starts playing something else (an advert ending, the next video), its captured stream
+    // gains a new audio track, but the old one stays "live" and goes silent. So always follow the newest live
+    // track, and stop the old one.
     try {
       if (owner !== v || !tapped) { tapped = v.captureStream(); owner = v; }
-      const live = tapped.getAudioTracks().find((t) => t.readyState === 'live');
+      const live = tapped.getAudioTracks().filter((t) => t.readyState === 'live').pop();
       if (live && live !== audio) {
+        const old = audio;
         audio = live;
         if (audioSender) audioSender.replaceTrack(audio).catch(() => {});
+        if (old) { try { old.stop(); tapped.removeTrack(old); } catch (_) {} }
       }
     } catch (_) { /* protected video: no sound can be taken from it */ }
   }
