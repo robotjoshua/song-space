@@ -838,6 +838,7 @@ function norm(v,ax,mode){
 }
 const dawnHue=t=>{ const k=(t*.04)%2, tri=k<1?k:2-k; return Math.round(210+tri*180)%360; };
 function oldestT(){ return points.length?points[0].t:0; }
+const TRAIL_LV=12, POINT_LV=12; let ptLevel=new Int8Array(0), ptSize=new Float32Array(0);
 function drawCloud(rect,mode=S.center){
   R=rect;
   const now=(performance.now()-t0)/1000, win=S.win, ps=S.pt/100;
@@ -874,13 +875,22 @@ function drawCloud(rect,mode=S.center){
   }
   const n=vis.length;
   ctx.globalCompositeOperation="lighter";
+  /* Batched by brightness: one colour per level, and one stroked path per trail level, instead of a colour
+     string and draw call per point and per segment. A full cloud (9000 points) otherwise floods the GPU
+     process it shares with the YouTube window, and that video starts to stall. */
   if(S.lyTrail){ ctx.lineWidth=.7;
+    const paths=Array.from({length:TRAIL_LV},()=>null);
     for(let i=1;i<n;i++){ const p=vis[i]; if(!p.link) continue;
-      const age=now-p.t, a=age<2?.8:clamp(.3-(age-2)*.008,.05,.3);
-      ctx.strokeStyle=`hsla(0,0%,72%,${a})`; ctx.beginPath(); ctx.moveTo(P[i-1][0],P[i-1][1]); ctx.lineTo(P[i][0],P[i][1]); ctx.stroke(); } }
-  for(let i=0;i<n;i++){ const p=vis[i],q=P[i],age=now-p.t,fresh=age<1.5;
-    const a=fresh?1:clamp(.7-(age-1.5)*.004,.22,.7), r=(.8+p.e*2.4)*q[2]*(fresh?1.7:1)*ps;
-    ctx.fillStyle=`hsla(0,0%,${fresh?100:74}%,${a})`; ctx.fillRect(q[0]-r/2,q[1]-r/2,r,r); }
+      const age=now-p.t, a=age<2?.8:clamp(.3-(age-2)*.008,.05,.3), k=Math.round((a-.05)/.75*(TRAIL_LV-1));
+      const path=paths[k]||(paths[k]=new Path2D()); path.moveTo(P[i-1][0],P[i-1][1]); path.lineTo(P[i][0],P[i][1]); }
+    paths.forEach((path,k)=>{ if(!path) return; ctx.strokeStyle=`hsla(0,0%,72%,${(.05+k/(TRAIL_LV-1)*.75).toFixed(3)})`; ctx.stroke(path); }); }
+  const lv=ptLevel.length>=n?ptLevel:(ptLevel=new Int8Array(n*2)), rs=ptSize.length>=n?ptSize:(ptSize=new Float32Array(n*2));
+  for(let i=0;i<n;i++){ const p=vis[i],age=now-p.t,fresh=age<1.5;
+    lv[i]=fresh?POINT_LV:Math.round((clamp(.7-(age-1.5)*.004,.22,.7)-.22)/.48*(POINT_LV-1));
+    rs[i]=(.8+p.e*2.4)*P[i][2]*(fresh?1.7:1)*ps; }
+  for(let k=0;k<=POINT_LV;k++){
+    ctx.fillStyle=k===POINT_LV?"hsla(0,0%,100%,1)":`hsla(0,0%,74%,${(.22+k/(POINT_LV-1)*.48).toFixed(3)})`;
+    for(let i=0;i<n;i++){ if(lv[i]!==k) continue; const q=P[i], r=rs[i]; ctx.fillRect(q[0]-r/2,q[1]-r/2,r,r); } }
   ctx.globalCompositeOperation="source-over";
   if(n && now-vis[n-1].t<.08){ const q=P[n-1]; ctx.strokeStyle="#FFFFFF"; ctx.lineWidth=1.2; ctx.beginPath(); ctx.arc(q[0],q[1],10,0,TAU); ctx.stroke(); }
 }

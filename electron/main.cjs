@@ -154,6 +154,10 @@ function openPlayer(url) {
     return;
   }
   const ses = session.fromPartition('persist:songspace-youtube');
+  // Present as the Chrome this window is built on. With "Electron/x" (or this app's name) in the user agent,
+  // YouTube stops topping up the video buffer after a minute or two and playback stalls; as plain Chrome
+  // it keeps about two minutes buffered ahead.
+  ses.setUserAgent(ses.getUserAgent().replace(/\s(?:Electron|song-space|Song Space)\/\S+/gi, ''));
   ses.setPermissionRequestHandler((_wc, permission, done) => done(permission === 'fullscreen'));
   ses.setPermissionCheckHandler((_wc, permission) => permission === 'fullscreen');
 
