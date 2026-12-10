@@ -3,6 +3,9 @@
 The single-file Song Space web app in its own window. The app itself runs with no server and no network;
 only the optional YouTube window goes online.
 
+**Try it in your browser:** https://robotjoshua.github.io/song-space/ (the web version, republished from
+`app/` on every push to `main`; everything except the built-in YouTube window works there).
+
 ```bash
 npm install
 npm start          # run in a window
