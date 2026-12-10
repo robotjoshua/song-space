@@ -56,7 +56,10 @@ body.present.recording:not(.norecdot) #recDot{display:block}
 .brand{display:flex;align-items:baseline;gap:10px;margin-right:6px;white-space:nowrap}
 .brand b{font:600 17px/1 var(--sans);letter-spacing:-.02em}
 .brand i{font:400 13px/1 var(--sans);font-style:normal;color:var(--mist)}
-.sources{display:flex;background:var(--slate);border:1px solid var(--line);border-radius:999px;padding:3px}
+.sources{display:flex;background:var(--slate);border:1px solid var(--line);border-radius:999px;padding:3px;min-width:0;flex:0 1 auto;overflow-x:auto;scrollbar-width:none}
+.sources::-webkit-scrollbar{display:none}
+#topbar .tb,.brand{flex:none}
+.sources .src{flex:none;white-space:nowrap}
 .src{display:flex;align-items:center;gap:7px;border:0;background:transparent;padding:7px 13px;border-radius:999px;cursor:pointer;color:var(--mist);font-weight:500;font-size:13px}
 .src:hover{color:var(--bone)}
 .src .dot{width:7px;height:7px;border-radius:50%;background:var(--line)}
@@ -180,7 +183,7 @@ body[data-make] .for-3d{display:none}
    Snapshot / Present labels. Below ~1000px the names wrap as before. */
 @media (min-width:1001px){ .src{white-space:nowrap} }
 @media (max-width:1360px){ .brand i,#cmdKey{display:none} }
-@media (max-width:1180px){ #cmdBtn .lbl,#snapBtn .lbl,#presentBtn .lbl{display:none} }
+@media (max-width:1180px){ #cmdBtn .lbl,#snapBtn .lbl,#presentBtn .lbl,#resetBtn .lbl{display:none} }
 @media (max-width:900px){ :root{--drawer:min(340px,calc(100vw - 24px))} .brand i{display:none} #status{display:none} .tb .lbl{display:none} }
 @media (max-width:640px){ .tiles{grid-template-columns:1fr} .sources .src span{display:none} #snapBtn,#cmdBtn{display:none} #topbar{gap:8px;padding:0 10px} .brand b{font-size:18px} #recTime{display:none} }
 @media (prefers-reduced-motion:reduce){ *{transition:none!important;animation:none!important} }
@@ -209,7 +212,8 @@ body[data-make] .for-3d{display:none}
   <button class="tb" id="openRail" title="Adjust (P)"><svg viewBox="0 0 16 16"><path d="M2 4h7M12 4h2M2 12h3M8 12h6"/><circle cx="10.5" cy="4" r="1.6"/><circle cx="6.5" cy="12" r="1.6"/></svg><span class="lbl">Adjust</span></button>
   <button class="tb" id="cmdBtn" title="Search every action"><svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg><span class="lbl">Find</span><kbd id="cmdKey">⌘K</kbd></button>
   <button class="tb" id="presentBtn" title="Present (H)" aria-label="Present"><svg viewBox="0 0 16 16"><path d="M2 5.5V2h3.5M10.5 2H14v3.5M14 10.5V14h-3.5M5.5 14H2v-3.5"/></svg><span class="lbl">Present</span></button>
-  <button class="tb" id="snapBtn"title="Save a snapshot (S)"><svg viewBox="0 0 16 16"><rect x="1.5" y="4" width="13" height="9.5" rx="2"/><circle cx="8" cy="8.7" r="2.6"/><path d="M5.5 4l1-2h3l1 2"/></svg><span class="lbl">Snapshot</span></button>
+  <button class="tb" id="resetBtn" title="Clear the cloud and start fresh (C)"><svg viewBox="0 0 16 16"><path d="M2.5 8a5.5 5.5 0 1 0 1.7-4"/><path d="M2.2 1.8v3h3"/></svg><span class="lbl">Reset</span></button>
+  <button class="tb" id="snapBtn" title="Save a snapshot (S)"><svg viewBox="0 0 16 16"><rect x="1.5" y="4" width="13" height="9.5" rx="2"/><circle cx="8" cy="8.7" r="2.6"/><path d="M5.5 4l1-2h3l1 2"/></svg><span class="lbl">Snapshot</span></button>
   <button class="tb" id="recBtn" title="Record video with sound (R)"><i class="rdot"></i><span id="recTime">Record</span></button>
 </header>
 
@@ -380,6 +384,13 @@ body[data-make] .for-3d{display:none}
         <div class="note">Snapshot and Record are in the top bar. A poster is a sharp 3× image of the view you're on. Everything you see, filters included, is what gets saved.</div>
       </div>
       <div class="group">
+        <div class="gt">Recording</div>
+        <label class="f">Video size<select id="recRes"><option value="1080">1080p · 1920 × 1080</option><option value="1440">1440p · 2560 × 1440</option><option value="2160">4K · 3840 × 2160</option></select></label>
+        <label class="f">Shape<select id="orient"><option value="landscape">Landscape 16:9</option><option value="vertical">Vertical 9:16</option></select></label>
+        <label class="tog">Start each recording from an empty cloud<input type="checkbox" id="recFresh" checked></label>
+        <div class="note">Videos are drawn at this size whatever the size of the window, so you can shrink the window while you record. Vertical videos are 1080 × 1920, 1440 × 2560 or 2160 × 3840. 4K records at 30 frames a second, the others at 60.</div>
+      </div>
+      <div class="group">
         <div class="gt">Music</div>
         <label class="f">Pitch<select id="midiShift"><option value="0">As the birds sang it</option><option value="-12">One octave lower</option><option value="-24">Two octaves lower</option><option value="-36">Three octaves lower</option></select></label>
         <button class="btn" id="midiBtn">Save MIDI</button>
@@ -447,7 +458,7 @@ const msg=(t,urgent)=>{ const el=$("toast"); if(!t){ el.classList.remove("show")
 /* ============ settings ============ */
 const FEATURES={pitch:"Pitch",bright:"Brightness",noise:"Noisiness",loud:"Loudness",time:"Time"};
 const S={density:96,vidAmt:60,flare:60,sens:10,lo:1000,cloud:100,pt:100,style:"dots",pal:"mono",
-  lyVideo:true,lyCloud:true,lyTrail:true,box:true,presClean:true,presRec:true,
+  lyVideo:true,lyCloud:true,lyTrail:true,box:true,presClean:true,presRec:true,orient:"landscape",recRes:"1080",recFresh:true,
   layout:"mix",spin:25,persp:55,win:0,ax:"pitch",ay:"bright",az:"noise",center:"fit",
   clockRing:"60",scoreSpan:20,types:"0",midiShift:"-24",
   px:3,pxh:3,shape:"square",ink:"mono1",thr:50,htAngle:45,bri:0,con:100,gam:100,blk:0,wht:100,edge:0,inv:false,sndPulse:true,sndAngle:true,sndLoud:false,wave:0,fxPreset:"clean"};
@@ -463,6 +474,10 @@ function bindUI(){
   for(const k of ["lyVideo","lyCloud","lyTrail","box","inv","sndPulse","sndAngle","sndLoud"]){ $(k).checked=S[k]; $(k).onchange=()=>{ S[k]=$(k).checked; markCustom(k); }; }
   for(const k of ["presClean","presRec"]){ $(k).checked=S[k]; $(k).onchange=()=>{ S[k]=$(k).checked; document.body.classList.toggle("norecdot",!S.presRec); }; }
   document.body.classList.toggle("norecdot",!S.presRec);
+  $("recRes").value=S.recRes; $("recRes").onchange=()=>{ S.recRes=$("recRes").value; };
+  $("recFresh").checked=S.recFresh; $("recFresh").onchange=()=>{ S.recFresh=$("recFresh").checked; };
+  $("orient").value=S.orient; $("orient").onchange=()=>setOrient($("orient").value);
+  if(typeof updateOrientUI==="function") updateOrientUI();
   if(typeof updateFxUI==="function" && $("fxPreset").options.length) { updateFxUI(); }
   updateLegend();
 }
@@ -470,15 +485,38 @@ function updateLegend(){ const f=k=>FEATURES[k].toLowerCase(); $("axes").textCon
 
 /* ============ layout: where each layer draws ============ */
 function stageRect(){ const b=document.body.classList, hid=b.contains("present"), left=(W>900 && !b.contains("railclosed") && !hid)?364:0, top=hid?0:62, bot=hid?0:146; return {x:left,y:top,w:W-left,h:H-top-bot}; }
+/* The frame. Landscape on screen keeps the full-window layout (the camera runs under the bars). Vertical composes
+   every view inside a 9:16 frame in the middle of the stage. While recording, every view is drawn into an
+   off-screen canvas at the video's size (REC), whatever the window's size, and the window shows that picture.
+   A vertical frame on screen is drawn the same way (VIEW), laid out at 720 wide like a vertical recording, so
+   what you see in the frame is what a recording will look like. */
+let REC=null, VIEW=null;
+function frameCanvas(){
+  if(REC) return REC;
+  if(!vertical()) return null;
+  const f=screenFrame(), pw=Math.max(2,Math.round(f.w*dpr)), ph=Math.max(2,Math.round(f.h*dpr));
+  if(!VIEW || VIEW.c.width!==pw || VIEW.c.height!==ph){ const c=VIEW?VIEW.c:document.createElement("canvas"); c.width=pw; c.height=ph; VIEW={c,g:c.getContext("2d"),w:720,h:720*ph/pw,k:pw/720}; }
+  return VIEW;
+}
+const vertical=()=>S.orient==="vertical";
+function fitAspect(b,a){ let w=b.w, h=w/a; if(h>b.h){ h=b.h; w=h*a; } return {x:b.x+(b.w-w)/2, y:b.y+(b.h-h)/2, w, h}; }
+function screenFrame(){
+  if(!REC && !vertical()) return null;
+  const pres=document.body.classList.contains("present"), pad=pres?0:14, s=pres?{x:0,y:0,w:W,h:H}:stageRect();
+  return fitAspect({x:s.x+pad,y:s.y+pad,w:s.w-pad*2,h:s.h-pad*2}, REC?REC.w/REC.h:9/16);
+}
 function rects(){
-  const s=stageRect(), L=S.layout;
-  if(L==="split"){ const hw=s.w/2; return {field:{x:s.x,y:s.y,w:hw,h:s.h}, cloud:{x:s.x+hw,y:s.y,w:hw,h:s.h}}; }
-  if(L==="pip"){ const pw=Math.min(s.w*.32,420), ph=pw*9/16; return {field:{x:s.x+s.w-pw-16,y:s.y+s.h-ph-10,w:pw,h:ph,pip:true}, cloud:s}; }
+  const F=frameCanvas(), fr=F&&{x:0,y:0,w:F.w,h:F.h}, s=fr||stageRect(), full=fr||{x:0,y:0,w:W,h:H}, L=S.layout, tall=s.h>s.w;
+  if(L==="split"){
+    if(tall){ const hh=s.h/2; return {field:{x:s.x,y:s.y,w:s.w,h:hh}, cloud:{x:s.x,y:s.y+hh,w:s.w,h:hh}}; }
+    const hw=s.w/2; return {field:{x:s.x,y:s.y,w:hw,h:s.h}, cloud:{x:s.x+hw,y:s.y,w:hw,h:s.h}};
+  }
+  if(L==="pip"){ const pw=tall?s.w*.5:Math.min(s.w*.32,420), ph=pw*9/16, m=tall?12:16; return {field:{x:s.x+s.w-pw-m,y:s.y+s.h-ph-(tall?m:10),w:pw,h:ph,pip:true}, cloud:s}; }
   if(L==="quad") return {field:null, cloud:s, quad:true};
   if(["clock","score","cards"].includes(L)) return {field:null, cloud:s, make:L};
-  if(L==="camera") return {field:{x:0,y:0,w:W,h:H}, cloud:null};
+  if(L==="camera") return {field:full, cloud:null};
   if(L==="cloud") return {field:null, cloud:s};
-  return {field:{x:0,y:0,w:W,h:H}, cloud:s};
+  return {field:full, cloud:s};
 }
 
 /* ============ audio graph ============ */
@@ -667,7 +705,8 @@ let GW=96, GH=54, off=document.createElement("canvas"), octx=off.getContext("2d"
 let bright, prev, motion, hue;
 function rebuildGrid(){
   const f=rects().field||{w:W,h:H};
-  GW=S.density; GH=Math.max(10,Math.round(GW*f.h/Math.max(f.w,1)));
+  if(f.h>f.w){ GH=S.density; GW=Math.max(10,Math.round(GH*f.w/Math.max(f.h,1))); }
+  else { GW=S.density; GH=Math.max(10,Math.round(GW*f.h/Math.max(f.w,1))); }
   off.width=GW; off.height=GH;
   bright=new Float32Array(GW*GH); prev=new Float32Array(GW*GH); motion=new Float32Array(GW*GH); hue=new Float32Array(GW*GH);
 }
@@ -784,8 +823,8 @@ cv.addEventListener("pointermove",e=>{
 });
 const endDrag=e=>{
   if(drag && S.layout==="quad" && e && Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<4){
-    const s=stageRect(), hw=s.w/2, hh=s.h/2, col=e.clientX>s.x+hw?1:0, row=e.clientY>s.y+hh?1:0;
-    if(e.clientX>=s.x && e.clientY<s.y+hh*2){ S.center=QUAD[row*2+col][0]; $("center").value=S.center; msg("Selected: "+QUAD[row*2+col][1]+". Double-click it to open full screen."); }
+    const s=screenFrame()||stageRect(), hw=s.w/2, hh=s.h/2, col=e.clientX>s.x+hw?1:0, row=e.clientY>s.y+hh?1:0;
+    if(e.clientX>=s.x && e.clientX<s.x+s.w && e.clientY>=s.y && e.clientY<s.y+hh*2){ S.center=QUAD[row*2+col][0]; $("center").value=S.center; msg("Selected: "+QUAD[row*2+col][1]+". Double-click it to open full screen."); }
   }
   drag=null; cv.style.cursor="grab";
 };
@@ -952,19 +991,37 @@ function drawField(F){
 let rec=null, recChunks=[], recStart=0;
 function saveBlob(blob,name){ const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000); }
 const stamp=()=>new Date().toISOString().slice(0,19).replace(/[:T]/g,"-");
+/* Videos are drawn off-screen at a fixed size (REC), so the window can be any size while recording.
+   Sizes are [long side, short side, frames per second, bits per second]; the picture is laid out at 1280 × 720
+   (or 720 × 1280) and scaled up, so text and points keep the same proportions at every size.
+   MP4 (H.264) comes first: the GPU encodes it, which keeps up even at 4K, where VP9 falls far behind. */
+const REC_SIZES={"1080":[1920,1080,60,16e6],"1440":[2560,1440,60,24e6],"2160":[3840,2160,30,45e6]};
+function startRecFrame(){
+  const [a,b,fps,bps]=REC_SIZES[S.recRes]||REC_SIZES["1080"], ow=vertical()?b:a, oh=vertical()?a:b, k=b/720;
+  const c=document.createElement("canvas"); c.width=ow; c.height=oh;
+  REC={c,g:c.getContext("2d"),w:ow/k,h:oh/k,k,fps,bps}; rebuildGrid();
+}
+function endRecFrame(){ REC=null; rebuildGrid(); }
 function toggleRec(){
   if(rec){ rec.stop(); return; }
   if(!window.MediaRecorder){ msg("Recording isn't supported here.",1); return; }
   ensureAudio();
-  const tracks=[...cv.captureStream(60).getVideoTracks(), ...recDest.stream.getAudioTracks()];
-  const type=["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"].find(t=>MediaRecorder.isTypeSupported(t));
-  try{ rec=new MediaRecorder(new MediaStream(tracks),{mimeType:type,videoBitsPerSecond:12e6}); }catch(e){ msg("Recorder failed to start.",1); rec=null; return; }
+  startRecFrame();
+  const tracks=[...REC.c.captureStream(REC.fps).getVideoTracks(), ...recDest.stream.getAudioTracks()];
+  const type=["video/mp4;codecs=avc1.640033,mp4a.40.2","video/mp4","video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"].find(t=>MediaRecorder.isTypeSupported(t));
+  const mp4=/^video\/mp4/.test(type||""), size=`${REC.c.width} × ${REC.c.height}`;
+  try{ rec=new MediaRecorder(new MediaStream(tracks),{mimeType:type,videoBitsPerSecond:REC.bps}); }catch(e){ endRecFrame(); msg("Recorder failed to start.",1); rec=null; return; }
   recChunks=[]; rec.ondataavailable=e=>{ if(e.data.size) recChunks.push(e.data); };
-  rec.onstop=()=>{ saveBlob(new Blob(recChunks,{type:"video/webm"}),`song-space-${stamp()}.webm`); rec=null; $("recBtn").classList.remove("rec"); document.body.classList.remove("recording"); $("recTime").textContent="Record"; msg("Saved the recording to your Downloads."); };
+  rec.onerror=()=>{ msg("The recorder stopped with an error. What was recorded so far is being saved.",1); try{ rec.stop(); }catch(_){} };
+  rec.onstop=()=>{ saveBlob(new Blob(recChunks,{type:mp4?"video/mp4":"video/webm"}),`song-space-${stamp()}.${mp4?"mp4":"webm"}`); rec=null; endRecFrame(); $("recBtn").classList.remove("rec"); document.body.classList.remove("recording"); $("recTime").textContent="Record"; msg(`Saved the ${size} recording to your Downloads.`); };
+  if(S.recFresh) clearAll(true);
   rec.start(500); recStart=performance.now(); $("recBtn").classList.add("rec"); document.body.classList.add("recording");
-  msg("Recording the canvas with sound. Press R or Stop to save.");
+  msg(`Recording ${size} with sound${S.recFresh?", from an empty cloud":""}. Press R or Stop to save.`);
 }
-function snapshot(){ cv.toBlob(b=>{ if(b){ saveBlob(b,`song-space-${stamp()}.png`); msg("Snapshot saved to your Downloads."); } },"image/png"); }
+function snapshot(){
+  const F=frameCanvas(), src=F?F.c:cv;
+  src.toBlob(b=>{ if(b){ saveBlob(b,`song-space-${stamp()}.png`); msg("Snapshot saved to your Downloads."); } },"image/png");
+}
 function fullscreen(){ if(document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(()=>{}); }
 
 /* Presentation mode: full screen with nothing but the picture. H toggles, Esc leaves.
@@ -1002,7 +1059,7 @@ addEventListener("pointermove",wake,{passive:true});
 
 /* Keys that would clear, record or visibly switch something run only on a second press within 2 s.
    Space, F, S, H, Esc, [ ], the arrows, + and -, and the camera angles stay one press. P does nothing. */
-const LOCKED={c:"clear the session",r:"start recording",v:"change the view",x:"change the centering",
+const LOCKED={c:"clear the session",o:"change the shape",r:"start recording",v:"change the view",x:"change the centering",
   1:"change the filter style",2:"change the filter style",3:"change the filter style",4:"change the filter style"};
 let armed="", armedTm=0;
 function guardKey(k){            // true = swallow this key
@@ -1169,7 +1226,7 @@ function drawCards(r){
   ctx.font="12.5px "+SANS(); ctx.fillStyle="rgba(255,255,255,.7)";
   ctx.fillText(`${new Date(sessionStart).toLocaleDateString([], {month:"long",day:"numeric",year:"numeric"})}. ${calls.length} calls sorted into ${typeCount} song type${typeCount>1?"s":""}.`,hx(r),r.y+48);
   if(!typeStats.length){ ctx.fillText("No calls yet. Each kind of call will get its own card here.",hx(r),r.y+76); return; }
-  const n=typeStats.length, cols=n<=3?n:Math.ceil(n/2), rows=Math.ceil(n/cols), pad=18;
+  const n=typeStats.length, tall=r.h>r.w*1.2, cols=tall?(n<=2?1:2):(n<=3?n:Math.ceil(n/2)), rows=Math.ceil(n/cols), pad=18;
   const cw=(r.w-48-pad*(cols-1))/cols, chh=Math.min((r.h-104-pad*(rows-1))/rows, cw*1.35);
   const lo=Math.min(...calls.map(c=>c.lo)), hi=Math.max(...calls.map(c=>c.hi));
   typeStats.forEach((ts,j)=>{
@@ -1190,12 +1247,15 @@ function drawCards(r){
     ctx.fillText(`${ts.n} calls, ${Math.round(ts.hz)} Hz, ${Math.round(ts.dur*1000)} ms, ${toneName(ts.noise)}`,cx,y+chh*.82+20);
     ctx.textAlign="left";
   });
-  ctx.fillStyle="rgba(150,150,150,.8)"; ctx.fillText("Each loop runs clockwise through one call, starting at the dot. Farther out is higher pitch. The bold line is the average call.",r.x+24,r.y+r.h-6);
+  ctx.fillStyle="rgba(150,150,150,.8)";
+  const lines=[], words="Each loop runs clockwise through one call, starting at the dot. Farther out is higher pitch. The bold line is the average call.".split(" ");
+  for(const w of words){ const t=lines.length?lines[lines.length-1]+" "+w:w; if(lines.length && ctx.measureText(t).width<=r.w-48) lines[lines.length-1]=t; else lines.push(w); }
+  lines.forEach((l,i)=>ctx.fillText(l,r.x+24,r.y+r.h-6-(lines.length-1-i)*16));
 }
 
 /* ============ hi-res poster: re-render the current view 3× ============ */
 function savePoster(){
-  const rc=rects(), s=rc.cloud||rc.field||stageRect(), k=3;
+  const rc=rects(), F=frameCanvas(), fr=F&&{x:0,y:0,w:F.w,h:F.h}, s=fr||rc.cloud||rc.field||stageRect(), k=3;
   const oc=document.createElement("canvas"); oc.width=Math.round(s.w*k); oc.height=Math.round(s.h*k);
   const real=ctx; ctx=oc.getContext("2d"); ctx.setTransform(k,0,0,k,-s.x*k,-s.y*k);
   try{ ctx.fillStyle="#000000"; ctx.fillRect(s.x,s.y,s.w,s.h); renderMain(rc); }
@@ -1388,8 +1448,8 @@ $("liveBtn").onclick=goLive; $("introLive").onclick=goLive;
 $("demoBtn").onclick=startDemo; $("introDemo").onclick=startDemo;
 $("fileIn").onchange=e=>{ const f=e.target.files[0]; if(f) startFile(f); e.target.value=""; };
 $("recBtn").onclick=toggleRec; $("snapBtn").onclick=snapshot; $("fsBtn").onclick=fullscreen; $("presentBtn").onclick=()=>setPresent(true);
-function clearAll(){ points.length=0; t0=performance.now(); calls.length=0; typeOfCall.clear(); typeStats=[]; typeCount=1; curCall=null; sessionStart=Date.now(); msg("Cleared. Starting a fresh session."); }
-$("clearBtn").onclick=clearAll;
+function clearAll(quiet){ points.length=0; t0=performance.now(); calls.length=0; typeOfCall.clear(); typeStats=[]; typeCount=1; curCall=null; sessionStart=Date.now(); if(quiet!==true) msg("Cleared the cloud. Starting a fresh session."); }
+$("clearBtn").onclick=()=>clearAll(); $("resetBtn").onclick=()=>clearAll();
 addEventListener("keydown",e=>{
   if(e.target.tagName==="SELECT"||e.target.tagName==="INPUT") return;
   const k=e.key.toLowerCase();
@@ -1399,6 +1459,7 @@ addEventListener("keydown",e=>{
   else if(k==="h") togglePresent();
   else if(k==="escape" && presenting()) setPresent(false);
   else if(k==="c") clearAll();
+  else if(k==="o") setOrient(vertical()?"landscape":"vertical");
   else if("1234".includes(k)){ S.style=["dots","lines","dust","ascii"][+k-1]; $("style").value=S.style; markCustom("style"); updateFxUI(); }
   else if(k==="["||k==="]") stepPreset(k==="]"?1:-1);
   else if("5678".includes(k)){ setView(["front","side","top","three"][+k-5]); }
@@ -1416,6 +1477,7 @@ addEventListener("keydown",e=>{
 addEventListener("resize",resize);
 document.addEventListener("visibilitychange",()=>{ if(ac){ document.hidden&&!rec ? ac.suspend() : ac.resume(); } });
 
+function frameEdge(f){ if(presenting()) return; ctx.strokeStyle="rgba(255,255,255,.22)"; ctx.lineWidth=1; ctx.strokeRect(Math.round(f.x)-.5,Math.round(f.y)-.5,Math.round(f.w)+1,Math.round(f.h)+1); }
 function renderMain(rc){
   if(rc.make){
     if(typesDirty && (rc.make==="cards"||rc.make==="score") && !typeStats.length) clusterCalls();
@@ -1425,7 +1487,7 @@ function renderMain(rc){
   if(S.lyCloud && rc.cloud && rc.quad) drawQuad(rc.cloud);
   else if(S.lyCloud && rc.cloud) drawCloud(rc.cloud);
   if(S.lyVideo && rc.field && rc.field.pip) drawField(rc.field);
-  if(S.layout==="split" && rc.cloud){ ctx.fillStyle="#2B2B2B"; ctx.fillRect(rc.cloud.x,0,1,H); }
+  if(S.layout==="split" && rc.cloud && rc.field){ ctx.fillStyle="#2B2B2B"; if(rc.cloud.y>rc.field.y) ctx.fillRect(rc.cloud.x,rc.cloud.y,rc.cloud.w,1); else ctx.fillRect(rc.cloud.x,rc.cloud.y,1,rc.cloud.h); }
 }
 $("posterBtn").onclick=savePoster; $("midiBtn").onclick=exportMIDI;
 
@@ -1443,8 +1505,13 @@ function loop(now){
     if(rc.field && (rc.field.w!==lastField.w || rc.field.h!==lastField.h)){ lastField={w:rc.field.w,h:rc.field.h}; rebuildGrid(); }
     if(typesDirty && tick%120===0) clusterCalls();
     fxPulse*=.9; buildTone();
-    ctx.fillStyle=S.style==="dust"&&rc.field&&!rc.field.pip?"rgba(0,0,0,.18)":"#000000"; ctx.fillRect(0,0,W,H);
-    renderMain(rc);
+    const bg=S.style==="dust"&&rc.field&&!rc.field.pip?"rgba(0,0,0,.18)":"#000000";
+    const F=frameCanvas();
+    if(F){
+      const real=ctx; ctx=F.g; ctx.setTransform(F.k,0,0,F.k,0,0);
+      try{ ctx.fillStyle=bg; ctx.fillRect(0,0,F.w,F.h); renderMain(rc); } finally{ ctx=real; }
+      const f=screenFrame(); ctx.fillStyle="#000000"; ctx.fillRect(0,0,W,H); ctx.drawImage(F.c,f.x,f.y,f.w,f.h); frameEdge(f);
+    } else { ctx.fillStyle=bg; ctx.fillRect(0,0,W,H); renderMain(rc); }
     $("status").hidden=!!rc.make||!!rc.quad;
   }
   if(tick%3===0) updateReadout(now);
@@ -1497,8 +1564,16 @@ const VIEWS=[
 ];
 let shownView=null;
 function buildViews(){
-  $("views").innerHTML=VIEWS.map(v=>v?`<button class="view" data-layout="${v[0]}" title="${v[2]}"><svg viewBox="0 0 26 18">${v[3]}</svg>${v[1]}</button>`:'<span class="vgap" aria-hidden="true"></span>').join("");
+  $("views").innerHTML=VIEWS.map(v=>v?`<button class="view" data-layout="${v[0]}" title="${v[2]}"><svg viewBox="0 0 26 18">${v[3]}</svg>${v[1]}</button>`:'<span class="vgap" aria-hidden="true"></span>').join("")
+    +'<span class="vgap" aria-hidden="true"></span><button class="view" id="orientBtn" aria-pressed="false" title="Vertical 9:16 frame for every view, and vertical recordings (O)"><svg viewBox="0 0 26 18"><rect x="8.5" y="1" width="9" height="16" rx="2"/></svg>Vertical</button>';
   document.querySelectorAll("[data-layout]").forEach(b=>b.onclick=()=>setLayout(b.dataset.layout));
+  $("orientBtn").onclick=()=>setOrient(vertical()?"landscape":"vertical");
+  updateOrientUI();
+}
+function updateOrientUI(){ const b=$("orientBtn"); if(b){ b.classList.toggle("on",vertical()); b.setAttribute("aria-pressed",vertical()); } $("orient").value=S.orient; }
+function setOrient(o){
+  if(rec){ msg("Stop recording to change the shape."); return; }
+  S.orient=o; updateOrientUI(); rebuildGrid(); msg(o==="vertical"?"Vertical 9:16. Every view and recording is tall. Press O to go back.":"Landscape 16:9.");
 }
 function setLayout(v){ S.layout=v; $("layout").value=v; rebuildGrid(); updateViewUI(); }
 function updateViewUI(){
@@ -1545,6 +1620,8 @@ function COMMANDS(){
   add("Display","Full screen",fullscreen,"F");
   add("Display",document.body.classList.contains("railclosed")?"Open the adjust panel":"Close the adjust panel",toggleRail,"P");
   add("Display","Presentation mode (hide all controls)",()=>setPresent(true),"H");
+  add("Display",vertical()?"Landscape frame (16:9)":"Vertical frame (9:16)",()=>setOrient(vertical()?"landscape":"vertical"),"O");
+  [["1080","1080p"],["1440","1440p"],["2160","4K"]].forEach(([k,n])=>add("Save","Record at "+n,()=>{ S.recRes=k; $("recRes").value=k; msg("Recordings will be "+n+"."); }));
   add("Display",paused?"Resume":"Pause",()=>{ paused=!paused; msg(paused?"Paused. Press Space to resume.":"Resumed."); },"Space");
   [["fit","Fill the box"],["hub","Average in the middle"],["radial","Radial bloom"],["fixed","True positions"]].forEach(([k,n])=>add("Centering",n,()=>setSel("center",k)));
   allPresets().forEach(p=>add("Filter presets",p[1],()=>applyPreset(p[0])));
@@ -1554,7 +1631,7 @@ function COMMANDS(){
   [["mono","Black and white"],["auto","Follow the light"],["night","Night"],["gold","Golden hour"],["neon","Neon"],["thermal","Thermal"]].forEach(([k,n])=>add("Palette",n,()=>setSel("pal",k)));
   [["lyVideo","camera points"],["lyCloud","song cloud"],["lyTrail","trails"],["box","box and labels"]].forEach(([k,n])=>add("Layers",(S[k]?"Hide ":"Show ")+n,()=>setTog(k,!S[k])));
   ["input","filter","view","layers","save"].forEach(t=>add("Adjust panel","Open "+t[0].toUpperCase()+t.slice(1)+" settings",()=>{ document.body.classList.remove("railclosed"); rebuildGrid(); showTab(t); }));
-  add("Session","Start a fresh session",clearAll,"C");
+  add("Session","Reset the cloud (start a fresh session)",()=>clearAll(),"C");
   add("Session","Save this look",()=>$("savePre").click());
   add("Session","Load saved look",()=>$("loadPre").click());
   return list;
